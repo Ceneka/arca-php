@@ -179,8 +179,8 @@ final class Certificates
             subject: $subject,
             serialNumber: $serialNumber,
             cuit: $cuit,
-            validFrom: DateTimeImmutable::createFromTimestamp((int) ($info['validFrom_time_t'] ?? 0)),
-            expiresAt: DateTimeImmutable::createFromTimestamp((int) ($info['validTo_time_t'] ?? 0)),
+            validFrom: new DateTimeImmutable('@'.(int) ($info['validFrom_time_t'] ?? 0)),
+            expiresAt: new DateTimeImmutable('@'.(int) ($info['validTo_time_t'] ?? 0)),
         );
     }
 

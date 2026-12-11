@@ -20,7 +20,7 @@ final readonly class ArcaOptions
     /**
      * @param  array<string, array<string, string>>  $endpoints  per environment, per service (wsaa, wsfe, padron, padron_a13); e.g. ['testing' => ['wsaa' => 'https://...']]
      * @param  array<string, string>  $wsdlPaths  per service (wsaa, wsfe, padron, padron_a13)
-     * @param  string  $sslCiphers  TLS 1.2 cipher list; see the property comment
+     * @param  string  $sslCiphers  TLS cipher list: production WSFEv1 negotiates a 1024-bit DHE key that OpenSSL 3 rejects, so only ECDHE suites are allowed
      * @param  int  $connectionTimeout  seconds to open the TCP connection
      * @param  int  $responseTimeout  seconds to wait for the response
      * @param  int  $ticketRefreshMarginMinutes  renew an access ticket this many minutes before it expires

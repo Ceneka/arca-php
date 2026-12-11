@@ -1,0 +1,55 @@
+{
+    "name": "ceneka/arca-php",
+    "description": "Framework-agnostic PHP client for Argentina's ARCA (ex-AFIP) electronic invoicing web services: WSAA, WSFEv1 and the taxpayer padrón.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "arca",
+        "afip",
+        "wsaa",
+        "wsfe",
+        "factura",
+        "electronic-invoice",
+        "argentina"
+    ],
+    "authors": [
+        {
+            "name": "Ceneka"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-openssl": "*",
+        "ext-simplexml": "*",
+        "ext-soap": "*",
+        "psr/log": "^3.0",
+        "psr/simple-cache": "^3.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ceneka\\Arca\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ceneka\\Arca\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "@php vendor/bin/phpunit",
+        "test:integration": "@php vendor/bin/phpunit --group integration",
+        "phpstan": "@php vendor/bin/phpstan analyse --memory-limit=1G",
+        "cs": "@php vendor/bin/php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "@php vendor/bin/php-cs-fixer fix"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": false
+    },
+    "minimum-stability": "stable"
+}

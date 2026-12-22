@@ -117,7 +117,7 @@ final class ArcaClient
             $credentials,
             $pointOfSale,
             $voucherType,
-        ));
+        ), $metadata);
     }
 
     /**
@@ -134,7 +134,7 @@ final class ArcaClient
             $pointOfSale,
             $voucherType,
             $number,
-        ));
+        ), $metadata);
     }
 
     /**
@@ -146,7 +146,7 @@ final class ArcaClient
         return $this->withCredentials(fn (Credentials $credentials): array => $this->wsfe->pointsOfSale(
             $this->context($metadata),
             $credentials,
-        ));
+        ), $metadata);
     }
 
     /**
@@ -167,7 +167,7 @@ final class ArcaClient
     {
         $send = fn (): CaeResult => $this->wsfe->requestCae(
             $this->context($metadata),
-            $this->tickets->credentials($this->identity),
+            $this->tickets->credentials($this->identity, metadata: $metadata),
             $pointOfSale,
             $voucherType,
             $detail,
@@ -220,6 +220,7 @@ final class ArcaClient
                 $credentials,
                 $cuit,
             ),
+            $metadata,
             $this->options->padronService,
         );
 
@@ -238,6 +239,7 @@ final class ArcaClient
                         $credentials,
                         $cuit,
                     ),
+                    $metadata,
                     $this->options->padronA13Service,
                 );
 
@@ -284,12 +286,13 @@ final class ArcaClient
      * @template T
      *
      * @param  callable(Credentials): T  $call
+     * @param  array<string, mixed>  $metadata
      * @return T
      */
-    private function withCredentials(callable $call, string $service = 'wsfe'): mixed
+    private function withCredentials(callable $call, array $metadata, string $service = 'wsfe'): mixed
     {
         try {
-            return $call($this->tickets->credentials($this->identity, $service));
+            return $call($this->tickets->credentials($this->identity, $service, metadata: $metadata));
         } catch (ArcaServiceException $e) {
             if (! $e->hasCode(600)) {
                 throw $e;
@@ -297,7 +300,7 @@ final class ArcaClient
 
             $this->tickets->forget($this->identity, $service);
 
-            return $call($this->tickets->credentials($this->identity, $service));
+            return $call($this->tickets->credentials($this->identity, $service, metadata: $metadata));
         }
     }
 

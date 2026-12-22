@@ -31,11 +31,14 @@ final class TicketManager
      * is still usable (and, unusually, when WSAA says a valid ticket already
      * exists).
      *
-     * The optional $now replaces the system clock, for tests.
+     * The optional $now replaces the system clock, for tests. $metadata reaches
+     * the call recorder when a login is needed.
+     *
+     * @param  array<string, mixed>  $metadata
      *
      * @throws ArcaAuthenticationException
      */
-    public function credentials(Identity $identity, string $service = 'wsfe', ?DateTimeInterface $now = null): Credentials
+    public function credentials(Identity $identity, string $service = 'wsfe', ?DateTimeInterface $now = null, array $metadata = []): Credentials
     {
         $stored = $this->store->get($identity->key, $service);
 
@@ -44,7 +47,7 @@ final class TicketManager
         }
 
         /** @var Credentials $credentials */
-        $credentials = $this->lock->synchronized($this->lockKey($identity, $service), function () use ($identity, $service, $now): Credentials {
+        $credentials = $this->lock->synchronized($this->lockKey($identity, $service), function () use ($identity, $service, $now, $metadata): Credentials {
             // Another process may have renewed the ticket while this one
             // waited for the lock; use its ticket instead of asking again.
             // The clock is read here so a long wait cannot resurrect a ticket
@@ -62,7 +65,7 @@ final class TicketManager
 
             try {
                 $issued = $this->wsaa->login(
-                    new CallContext($identity->environment),
+                    new CallContext($identity->environment, $metadata),
                     $identity->certificate,
                     $identity->privateKey,
                     $service,

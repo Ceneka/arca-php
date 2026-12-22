@@ -18,6 +18,9 @@ final class FakeWsaa implements WsaaGateway
 {
     public int $logins = 0;
 
+    /** The context of the last login, as the call recorder would see it. */
+    public ?CallContext $lastContext = null;
+
     /** @var list<string> */
     private array $script = [];
 
@@ -46,6 +49,7 @@ final class FakeWsaa implements WsaaGateway
     public function login(CallContext $context, string $certificate, string $privateKey, string $service): IssuedTicket
     {
         $this->logins++;
+        $this->lastContext = $context;
         $behaviour = array_shift($this->script);
 
         if ($behaviour === 'already_authenticated') {

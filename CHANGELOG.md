@@ -4,6 +4,21 @@ All notable changes to `ceneka/arca-php` are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
 package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- `consult` no longer reads an empty or incomplete `ResultGet` as a different
+  voucher, which made callers release a number ARCA may have authorized and
+  issue the voucher twice. It throws `ArcaTransportException`; only error 602
+  means "not found".
+- `requestCae` throws `ArcaTransportException` (outcome unknown) for an answer
+  without a result, or authorized without a CAE, instead of returning it as a
+  rejection.
+- `lastAuthorized` throws when the answer has no number, instead of returning 0.
+- WSAA logins carry the metadata of the call that needed them, so recorders can
+  tell which identity they belong to.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

@@ -50,6 +50,13 @@ final class TicketManagerTest extends TestCase
         $this->assertSame([], $this->lock->keys, 'A usable ticket does not need the lock.');
     }
 
+    public function test_a_login_carries_the_metadata_of_the_call(): void
+    {
+        $this->manager->credentials($this->identity, metadata: ['issuer_id' => 'issuer-1']);
+
+        $this->assertSame(['issuer_id' => 'issuer-1'], $this->wsaa->lastContext?->metadata);
+    }
+
     public function test_an_expired_ticket_is_renewed_under_the_lock(): void
     {
         $this->store->put($this->identity->key, 'wsfe', $this->ticket('old', '-1 minute'));

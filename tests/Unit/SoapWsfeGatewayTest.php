@@ -12,6 +12,7 @@ use Ceneka\Arca\Soap\SoapClientFactory;
 use Ceneka\Arca\Soap\SoapWsfeGateway;
 use Ceneka\Arca\Tests\Support\CannedSoapClient;
 use Ceneka\Arca\Tests\Support\ThrowingCallRecorder;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SoapClient;
 
@@ -174,6 +175,64 @@ final class SoapWsfeGatewayTest extends TestCase
             ['number' => 3, 'emission_type' => 'CAE - Facturación Electrónica Exento WS', 'blocked' => false, 'deactivated_on' => null],
             ['number' => 4, 'emission_type' => 'CAE - Facturación Electrónica', 'blocked' => true, 'deactivated_on' => '2026-01-02'],
         ], $this->gateway->pointsOfSale($this->context(), $this->credentials()));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function incompleteCaeAnswers(): array
+    {
+        return [
+            'no result' => [''],
+            'empty result' => ['<FECAESolicitarResult/>'],
+            'authorized without a CAE' => ['<FECAESolicitarResult><FeCabResp><Cuit>30712345671</Cuit><PtoVta>3</PtoVta><CbteTipo>11</CbteTipo><FchProceso>20261126120000</FchProceso><CantReg>1</CantReg><Resultado>A</Resultado><Reproceso>N</Reproceso></FeCabResp></FECAESolicitarResult>'],
+        ];
+    }
+
+    #[DataProvider('incompleteCaeAnswers')]
+    public function test_an_incomplete_cae_answer_is_a_transport_failure_not_a_rejection(string $result): void
+    {
+        $this->client->answer("<FECAESolicitarResponse xmlns=\"http://ar.gov.afip.dif.FEV1/\">{$result}</FECAESolicitarResponse>");
+
+        $this->expectException(ArcaTransportException::class);
+
+        $this->gateway->requestCae($this->context(), $this->credentials(), 3, 11, [
+            'Concepto' => 1, 'DocTipo' => 99, 'DocNro' => 0, 'CbteDesde' => 9, 'CbteHasta' => 9, 'CbteFch' => '20261126',
+            'ImpTotal' => 1.0, 'ImpTotConc' => 0.0, 'ImpNeto' => 1.0, 'ImpOpEx' => 0.0, 'ImpTrib' => 0.0, 'ImpIVA' => 0.0,
+            'MonId' => 'PES', 'MonCotiz' => 1.0, 'CondicionIVAReceptorId' => 5,
+        ]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function incompleteVouchers(): array
+    {
+        return [
+            'no result' => [''],
+            'empty result' => ['<FECompConsultarResult/>'],
+            'empty voucher' => ['<FECompConsultarResult><ResultGet/></FECompConsultarResult>'],
+            'voucher without CAE or amounts' => ['<FECompConsultarResult><ResultGet><Concepto>2</Concepto><DocTipo>86</DocTipo><DocNro>20123456786</DocNro><CbteDesde>7</CbteDesde><CbteHasta>7</CbteHasta><CbteFch>20261126</CbteFch></ResultGet></FECompConsultarResult>'],
+        ];
+    }
+
+    #[DataProvider('incompleteVouchers')]
+    public function test_an_incomplete_voucher_is_a_transport_failure_not_a_different_voucher(string $result): void
+    {
+        $this->client->answer("<FECompConsultarResponse xmlns=\"http://ar.gov.afip.dif.FEV1/\">{$result}</FECompConsultarResponse>");
+
+        $this->expectException(ArcaTransportException::class);
+
+        $this->gateway->consult($this->context(), $this->credentials(), 3, 11, 7);
+    }
+
+    public function test_a_missing_last_number_is_not_read_as_zero(): void
+    {
+        $this->client->answer('<FECompUltimoAutorizadoResponse xmlns="http://ar.gov.afip.dif.FEV1/"><FECompUltimoAutorizadoResult/></FECompUltimoAutorizadoResponse>');
+
+        $this->expectException(ArcaTransportException::class);
+
+        $this->gateway->lastAuthorized($this->context(), $this->credentials(), 3, 11);
     }
 
     public function test_a_soap_fault_is_a_transport_failure(): void

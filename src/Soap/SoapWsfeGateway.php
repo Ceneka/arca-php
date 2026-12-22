@@ -52,7 +52,11 @@ final class SoapWsfeGateway implements WsfeGateway
 
         $this->throwOnErrors($result);
 
-        return (int) ($result['CbteNro'] ?? 0);
+        if (! is_numeric($result['CbteNro'] ?? null)) {
+            throw new ArcaTransportException('FECompUltimoAutorizado returned no number.');
+        }
+
+        return (int) $result['CbteNro'];
     }
 
     public function requestCae(CallContext $context, Credentials $credentials, int $pointOfSale, int $voucherType, array $detail): CaeResult
@@ -70,12 +74,22 @@ final class SoapWsfeGateway implements WsfeGateway
         $header = $this->get($result, 'FeCabResp');
         $header = is_array($header) ? $header : [];
 
+        $outcome = $this->string($detailResponse['Resultado'] ?? $header['Resultado'] ?? null);
+        $cae = $this->string($detailResponse['CAE'] ?? null);
+        $errors = $this->messages($this->get($result, 'Errors', 'Err'));
+
+        // An empty or cut answer is not a rejection: ARCA may have authorized
+        // the voucher, so the caller has to reconcile it.
+        if (($outcome === null && $errors === []) || ($outcome === 'A' && $cae === null)) {
+            throw new ArcaTransportException('FECAESolicitar returned an incomplete answer.');
+        }
+
         return new CaeResult(
-            result: (string) ($detailResponse['Resultado'] ?? $header['Resultado'] ?? 'R'),
-            cae: $this->string($detailResponse['CAE'] ?? null),
+            result: $outcome ?? 'R',
+            cae: $cae,
             caeExpiresOn: $this->date($detailResponse['CAEFchVto'] ?? null),
             observations: $this->messages($this->get($detailResponse, 'Observaciones', 'Obs')),
-            errors: $this->messages($this->get($result, 'Errors', 'Err')),
+            errors: $errors,
             events: $this->messages($this->get($result, 'Events', 'Evt')),
         );
     }
@@ -103,13 +117,28 @@ final class SoapWsfeGateway implements WsfeGateway
             throw new ArcaTransportException('FECompConsultar returned no voucher.');
         }
 
+        $date = $this->date($voucher['CbteFch'] ?? null);
+        $cae = $this->string($voucher['CodAutorizacion'] ?? null);
+
+        // Only error 602 means "not found". A voucher with missing fields
+        // would look like someone else's, and the caller would issue again.
+        if (
+            (int) ($voucher['CbteDesde'] ?? 0) !== $number
+            || ! isset($voucher['DocTipo'], $voucher['DocNro'])
+            || ! is_numeric($voucher['ImpTotal'] ?? null)
+            || $date === null
+            || $cae === null
+        ) {
+            throw new ArcaTransportException('FECompConsultar returned an incomplete voucher.');
+        }
+
         return new VoucherInfo(
-            number: (int) ($voucher['CbteDesde'] ?? 0),
-            documentType: (int) ($voucher['DocTipo'] ?? 0),
-            documentNumber: (string) ($voucher['DocNro'] ?? ''),
-            date: (string) $this->date($voucher['CbteFch'] ?? null),
-            total: number_format((float) ($voucher['ImpTotal'] ?? 0), 2, '.', ''),
-            cae: $this->string($voucher['CodAutorizacion'] ?? null),
+            number: $number,
+            documentType: (int) $voucher['DocTipo'],
+            documentNumber: (string) $voucher['DocNro'],
+            date: $date,
+            total: number_format((float) $voucher['ImpTotal'], 2, '.', ''),
+            cae: $cae,
             caeExpiresOn: $this->date($voucher['FchVto'] ?? null),
             result: (string) ($voucher['Resultado'] ?? ''),
             observations: $this->messages($this->get($voucher, 'Observaciones', 'Obs')),
